@@ -1,0 +1,3 @@
+{"mode": "No swap", "prompt": "Fact: The capital of Germany is", "completion": "Berlin.", "donor_entity": "France"}
+{"mode": "Within-model", "prompt": "Fact: The capital of Germany is", "completion": "Paris.", "donor_entity": "France"}
+{"mode": "Plato's Key", "prompt": "Fact: The capital of Germany is", "completion": "not Paris, but Lyon.", "donor_entity": "France"}
