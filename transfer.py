@@ -38,7 +38,7 @@ LIGHTWEIGHT_SPECS: dict[str, ModelSpec] = {
     "smollm2-360m": ModelSpec("smollm2-360m", "HuggingFaceTB/SmolLM2-360M", "smollm", "SmolLM2-360M", 32, dtype="float32"),
 }
 LIGHTWEIGHT_LAYERS: dict[tuple[str, str], tuple[int, int]] = {
-    ("qwen2.5-0.5b", "smollm2-360m"): (8, 10),
+    ("qwen2.5-0.5b", "smollm2-360m"): (12, 10),
 }
 
 
@@ -52,9 +52,10 @@ def resolve_spec(name: str) -> ModelSpec:
 
 
 def default_pair(device: torch.device) -> tuple[str, str, Optional[int], int]:
+    print(device.type)
     if device.type == "cuda" and torch.cuda.get_device_properties(device).total_memory > 20e9:
         return "qwen2.5-7b", "qwen2.5-1.5b", None, 64
-    return "qwen2.5-0.5b", "smollm2-360m", 1200, 16
+    return "smollm2-360m", "qwen2.5-0.5b", 1200, 16
 
 
 def default_layers(donor: ModelSpec, recipient: ModelSpec) -> tuple[int, int]:

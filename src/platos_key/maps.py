@@ -7,6 +7,7 @@ import math
 import random
 from typing import Any, Callable, Optional, Sequence
 
+import scipy.linalg
 import torch
 
 Tensor = torch.Tensor
@@ -41,12 +42,7 @@ def _orth_err(Q: Tensor) -> float:
     return float((Q.T @ Q - eye).abs().max())
 
 
-def svd_checked(M: Tensor) -> tuple[Tensor, Tensor, Tensor]:
-    """Validated thin SVD M = U diag(S) Vh in float64."""
-    M = f64(M)
-    if not bool(torch.isfinite(M).all()):
-        raise LinAlgCheckError(f"svd input {tuple(M.shape)} contains non-finite values")
-    U, S, Vh = torch.linalg.svd(M, full_matrices=False)
+def _check_svd(M: Tensor, U: Tensor, S: Tensor, Vh: Tensor) -> None:
     if not (torch.isfinite(U).all() and torch.isfinite(S).all() and torch.isfinite(Vh).all()):
         raise LinAlgCheckError("svd produced non-finite factors")
     rec = float(((U * S) @ Vh - M).norm())
@@ -54,6 +50,22 @@ def svd_checked(M: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         raise LinAlgCheckError(f"svd relative reconstruction error {rec / max(float(M.norm()), 1e-300):.2e}")
     if max(_orth_err(U), _orth_err(Vh.T)) > LINALG_TOL:
         raise LinAlgCheckError("svd factors failed orthonormality check")
+
+
+def svd_checked(M: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+    """Validated thin SVD M = U diag(S) Vh in float64."""
+    M = f64(M)
+    if not bool(torch.isfinite(M).all()):
+        raise LinAlgCheckError(f"svd input {tuple(M.shape)} contains non-finite values")
+    U, S, Vh = torch.linalg.svd(M, full_matrices=False)
+    try:
+        _check_svd(M, U, S, Vh)
+    except LinAlgCheckError:
+        # torch's CPU SVD can return wrong factors for rank-deficient M on macOS (Accelerate);
+        # retry with SciPy's slower QR-iteration driver, held to the same checks.
+        factors = scipy.linalg.svd(M.detach().cpu().numpy(), full_matrices=False, lapack_driver="gesvd")
+        U, S, Vh = (torch.from_numpy(x).to(M.device) for x in factors)
+        _check_svd(M, U, S, Vh)
     return U, S, Vh
 
 
